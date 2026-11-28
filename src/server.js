@@ -118,14 +118,14 @@ async function api(req, env, url, ctx) {
       if (!(await checkPw(String(b.password), ex.pw))){ await new Promise(r => setTimeout(r, 600)); return json({ error: 'email_taken' }, 409); }
       let bid = null;
       if (join){ await addMember(env, join.id, ex.id, 'member'); bid = join.id; }
-      if (newBand){ bid = newId(); await env.DB.prepare('INSERT INTO bands (id,name,pw,data,created) VALUES (?,?,?,?,?)').bind(bid, newBand, '-', JSON.stringify({ legacyOff: true }), Date.now()).run(); await addMember(env, bid, ex.id, 'owner'); }
+      if (newBand){ bid = await makeBand(env, ex.id, newBand); }
       return withSession(env, { r: 'user', u: ex.id }, { ok: true, band: bid, existing: true });
     }
     const uid = newId(), now = Date.now();
     await env.DB.prepare('INSERT INTO users (id,email,name,pw,admin,created) VALUES (?,?,?,?,0,?)').bind(uid, email, name, await hashPw(b.password), now).run();
     await kvSet(env, 'terms:' + uid, String(now));
     if (join) await addMember(env, join.id, uid, 'member');
-    if (newBand) { const bid = newId(); await env.DB.prepare('INSERT INTO bands (id,name,pw,data,created) VALUES (?,?,?,?,?)').bind(bid, newBand, '-', JSON.stringify({ legacyOff: true }), now).run(); await addMember(env, bid, uid, 'owner'); }
+    if (newBand) await makeBand(env, uid, newBand);
     return withSession(env, { r: 'user', u: uid }, { ok: true });
   }
   // invite link: anyone may see which band it is for
@@ -270,10 +270,7 @@ async function api(req, env, url, ctx) {
     if (!me.u) return json({ error: 'need_account' }, 403);
     if (me.r !== 'admin' && (await kvGet(env, 'signup_open')) !== '1') return json({ error: 'signup_closed' }, 403);
     const b = await body(req); const name = clean(b.name); if (!name) return json({ error: 'invalid' }, 400);
-    const bid = newId();
-    await env.DB.prepare('INSERT INTO bands (id,name,pw,data,created) VALUES (?,?,?,?,?)').bind(bid, name, '-', JSON.stringify({ legacyOff: true }), Date.now()).run();
-    await addMember(env, bid, me.u, 'owner');
-    return json({ ok: true, id: bid });
+    return json({ ok: true, id: await makeBand(env, me.u, name) });
   }
 
   if (p === '/api/push/key' && m === 'GET') return json({ key: (await vapid(env)).pub });
@@ -636,6 +633,15 @@ async function bandRole(env, me, band) {
 async function deleteBand(env, band) {
   await env.DB.batch(['items', 'live', 'mail', 'avail', 'backups', 'push', 'members'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE band=?`).bind(band))
     .concat([env.DB.prepare('DELETE FROM bands WHERE id=?').bind(band)]));
+}
+// new band owned by this user; a double tap (same name again within 10 min) gives back the band just made instead of a twin
+async function makeBand(env, uid, name) {
+  const twin = await env.DB.prepare("SELECT b.id FROM bands b JOIN members m ON m.band=b.id WHERE m.user=? AND m.role='owner' AND lower(b.name)=lower(?) AND b.created>? ORDER BY b.created LIMIT 1").bind(uid, name, Date.now() - 600e3).first();
+  if (twin) return twin.id;
+  const bid = newId();
+  await env.DB.prepare('INSERT INTO bands (id,name,pw,data,created) VALUES (?,?,?,?,?)').bind(bid, name, '-', JSON.stringify({ legacyOff: true }), Date.now()).run();
+  await addMember(env, bid, uid, 'owner');
+  return bid;
 }
 async function addMember(env, band, user, role) {
   await env.DB.prepare('INSERT INTO members (band,user,role,created) VALUES (?,?,?,?) ON CONFLICT(band,user) DO NOTHING').bind(band, user, role, Date.now()).run();
