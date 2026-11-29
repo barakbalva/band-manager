@@ -731,7 +731,7 @@ async function pwInUse(env, pw, exceptBand) {
   const admin = await kvGet(env, 'admin');
   if (admin && await checkPw(pw, admin)) return true;
   const { results } = await env.DB.prepare('SELECT id,pw FROM bands').all();
-  for (const r of results) if (r.id !== exceptBand && await checkPw(pw, r.pw)) return true;
+  for (const r of results) if (r.id !== exceptBand && r.pw && r.pw !== '-' && await checkPw(pw, r.pw)) return true; // '-' = band without a shared password
   return false;
 }
 
@@ -932,6 +932,7 @@ async function hashPw(pw, saltB64) {
   return b64u(salt) + ':' + b64u(bits);
 }
 async function checkPw(pw, stored) {
+  if (!stored || !String(stored).includes(':')) return false;
   const [salt] = String(stored).split(':');
   const h = await hashPw(pw, salt);
   if (h.length !== stored.length) return false;
