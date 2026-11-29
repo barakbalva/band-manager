@@ -70,6 +70,13 @@ Chords are always stored in the ORIGINAL key; the app transposes on display with
 - Songs: `practice` flag (chip + filter), YouTube search button, `sig` (time signature, empty = 4/4).
 - Click for in-ears (rebuilt 2026-11-27): `Click` schedules ticks on the audio clock (25 ms look-ahead pump), so tempo is exact; accent on beat 1 of `sig`, count-in with a higher tone. Settings in localStorage via `clickSettings()` (CK): volume, output L / both / R (StereoPanner – send the click to one side of the in-ear mix), count-in 0/1/2 bars, start mode auto (every song) / tap ▶ / tap = count-in only, sound beep/woodblock/high. Stage mode: "Click" pill arms it, ⚙ opens settings, big ▶/■ button next to the BPM, `K` key (pedal) toggles; the beat light follows the click. A running click survives redraws (font size etc.) and stops/changes on the next song. `navigator.audioSession.type = 'playback'` so iPhones play with the silent switch on (Safari 16.4+).
 
+## Recordings (MP3 per song, built 2026-11-29)
+- Files live in Cloudflare R2, binding `FILES` (bucket `bandtwerp-files`), key `<bandId>/<fileId>`. Without the binding the feature is hidden (`band.audioOn` false). NOTE: add the binding to wrangler.toml only after the bucket exists, or every deploy fails.
+- Song keeps `audio: [{id, name, size, type, added, by, u}]`; only the `/audio` routes change it (song PUT keeps the server copy, so a stale client can't drop recordings).
+- `POST /api/band/:id/audio?song=&name=` (raw body, content-type audio/*, max 30 MB, personal accounts only), `GET /api/band/:id/audio/:fid` (Range support for seeking; the service worker skips `/audio/`), `DELETE …/audio/:fid?song=` (uploader or owner). Deleting a song or band deletes its files.
+- Quota per band 1 GB (`bands.data.audioQuota` overrides), usage in `bands.data.audioBytes`, shown in the song sheet and the control panel.
+- UI: song sheet → 🎧 Recordings (upload with progress, player, download, delete). Stage mode shows a player (choose if several) that survives redraws.
+
 ## Tabs per band
 - Owners switch off tabs in Settings (board, calendar, projects, inbox) → `bands.data.tabsOff` via `PUT /api/band/:id/settings` (managers only). Used for the student bands (no calendar/mail).
 

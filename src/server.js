@@ -28,6 +28,7 @@ const SCHEMA = [
 ];
 const BACKUPS_KEPT = 12;
 let schemaReady = false;
+const AUDIO_MAX = 30 * 1024 * 1024, AUDIO_QUOTA = 1024 * 1024 * 1024; // per file / per band (override: bands.data.audioQuota)
 const KINDS = new Set(['song', 'setlist', 'event', 'project', 'post', 'plan']);
 const SESSION_DAYS = 180;
 
@@ -79,7 +80,7 @@ async function api(req, env, url, ctx) {
     const admin = await kvGet(env, 'admin');
     const bands = me ? await bandsFor(env, me) : [];
     const hasUsers = !!(await env.DB.prepare('SELECT 1 FROM users LIMIT 1').first());
-    return json({ setup: !admin && !hasUsers, me: me ? { role: me.r, user: !!me.u, email: me.email || '', band: me.b || null, name: me.n || '' } : null, bands,
+    return json({ setup: !admin && !hasUsers, me: me ? { role: me.r, user: !!me.u, uid: me.u || '', email: me.email || '', band: me.b || null, name: me.n || '' } : null, bands,
       signupOpen: (await kvGet(env, 'signup_open')) === '1', hasUsers, version: VERSION, custom: (await kvGet(env, 'app_base')) === VERSION && !!(await kvGet(env, 'app_html')) });
   }
 
@@ -294,7 +295,7 @@ async function api(req, env, url, ctx) {
         bands: bands.map(b => { const ms = byBand[b.id] || [], d = parse(b.data), i = it[b.id] || {};
           return { id: b.id, name: b.name, created: b.created, members: ms.length, owners: ms.filter(x => x.role === 'owner').map(x => ({ name: x.name, email: x.email })),
             people: ms.map(x => ({ name: x.name, email: x.email, role: x.role, joined: x.created })), legacy: !d.legacyOff && b.pw !== '-',
-            calendar: !!d.calendarId, mail: !!d.inboxTokenHash, songs: i.songs || 0, setlists: i.setlists || 0, projects: i.projects || 0, last: i.last || null }; }) });
+            calendar: !!d.calendarId, mail: !!d.inboxTokenHash, audioBytes: d.audioBytes || 0, songs: i.songs || 0, setlists: i.setlists || 0, projects: i.projects || 0, last: i.last || null }; }) });
     }
     if (p === '/api/admin/legal' && m === 'PUT') {
       const b = await body(req);
@@ -436,7 +437,7 @@ async function api(req, env, url, ctx) {
     if (rest === '' && m === 'GET') {
       const { results } = await env.DB.prepare('SELECT id,kind,data,updated,by FROM items WHERE band=?').bind(band).all();
       const { inboxTokenHash, inviteHash, ...bdata } = parse(row.data);
-      const out = { band: { id: row.id, name: row.name, ...bdata, inboxOn: !!inboxTokenHash, myRole: role }, songs: [], setlists: [], events: [], projects: [], posts: [], plans: [] };
+      const out = { band: { id: row.id, name: row.name, ...bdata, inboxOn: !!inboxTokenHash, myRole: role, audioOn: !!env.FILES, audioBytes: bdata.audioBytes || 0, audioQuota: bdata.audioQuota || AUDIO_QUOTA, audioMax: AUDIO_MAX }, songs: [], setlists: [], events: [], projects: [], posts: [], plans: [] };
       for (const r of results) (out[r.kind + 's'] || []).push({ ...parse(r.data), id: r.id, updated: r.updated, by: r.by });
       return json(out);
     }
@@ -450,13 +451,14 @@ async function api(req, env, url, ctx) {
     if (rest === '/item' && m === 'PUT') {
       const b = await body(req);
       if (!KINDS.has(b.kind) || typeof b.data !== 'object') return json({ error: 'invalid' }, 400);
-      const data = JSON.stringify(b.data);
-      if (data.length > 400_000) return json({ error: 'too_big' }, 413);
       let id = b.id;
       if (id) {
-        const ex = await env.DB.prepare('SELECT band FROM items WHERE id=?').bind(id).first();
+        const ex = await env.DB.prepare('SELECT band,data FROM items WHERE id=?').bind(id).first();
         if (ex && ex.band !== band) return json({ error: 'forbidden' }, 403);
-      } else id = newId();
+        if (b.kind === 'song') { const old = ex ? parse(ex.data).audio : null; if (old && old.length) b.data.audio = old; else delete b.data.audio; } // recordings are managed only by /audio
+      } else { id = newId(); if (b.kind === 'song') delete b.data.audio; }
+      const data = JSON.stringify(b.data);
+      if (data.length > 400_000) return json({ error: 'too_big' }, 413);
       const now = Date.now();
       await env.DB.prepare('INSERT INTO items (id,band,kind,data,updated,by) VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data, updated=excluded.updated, by=excluded.by')
         .bind(id, band, b.kind, data, now, me.n || '').run();
@@ -492,8 +494,61 @@ async function api(req, env, url, ctx) {
     }
     let im = rest.match(/^\/item\/([\w-]+)$/);
     if (im && m === 'DELETE') {
+      const it = await env.DB.prepare("SELECT data FROM items WHERE id=? AND band=? AND kind='song'").bind(im[1], band).first();
+      const au = it ? parse(it.data).audio || [] : [];
+      if (au.length && env.FILES) { await env.FILES.delete(au.map(a => `${band}/${a.id}`)); await audioUsage(env, band, -au.reduce((x, a) => x + (a.size || 0), 0)); }
       await env.DB.prepare('DELETE FROM items WHERE id=? AND band=?').bind(im[1], band).run();
       return json({ ok: true });
+    }
+    // ----- recordings (MP3 etc.) in R2 (binding FILES): upload, play (with Range for seeking), delete -----
+    if (rest === '/audio' && m === 'POST') {
+      if (!env.FILES) return json({ error: 'no_storage' }, 501);
+      if (role === 'band') return json({ error: 'need_account' }, 403);
+      const songId = url.searchParams.get('song') || '';
+      const it = await env.DB.prepare("SELECT data FROM items WHERE id=? AND band=? AND kind='song'").bind(songId, band).first();
+      if (!it) return json({ error: 'not_found' }, 404);
+      const size = +req.headers.get('content-length') || 0, type = (req.headers.get('content-type') || '').split(';')[0].trim();
+      if (!/^audio\//.test(type)) return json({ error: 'not_audio' }, 415);
+      if (!size || size > AUDIO_MAX) return json({ error: 'too_big', max: AUDIO_MAX }, 413);
+      const d = parse(row.data), quota = d.audioQuota || AUDIO_QUOTA;
+      if ((d.audioBytes || 0) + size > quota) return json({ error: 'quota', used: d.audioBytes || 0, quota }, 413);
+      const fid = newId();
+      await env.FILES.put(`${band}/${fid}`, req.body, { httpMetadata: { contentType: type } });
+      const fresh = await env.DB.prepare('SELECT data FROM items WHERE id=?').bind(songId).first(); // re-read: someone may have edited the song meanwhile
+      const sd = parse((fresh || it).data);
+      const entry = { id: fid, name: clean(url.searchParams.get('name') || 'Recording').slice(0, 80), size, type, added: Date.now(), by: me.n || '', u: me.u || '' };
+      sd.audio = [...(sd.audio || []), entry];
+      await env.DB.prepare('UPDATE items SET data=?, updated=?, by=? WHERE id=?').bind(JSON.stringify(sd), Date.now(), me.n || '', songId).run();
+      await audioUsage(env, band, size);
+      return json({ ok: true, audio: sd.audio });
+    }
+    const am = rest.match(/^\/audio\/([\w-]+)$/);
+    if (am && m === 'GET') {
+      if (!env.FILES) return json({ error: 'no_storage' }, 501);
+      const o = await env.FILES.get(`${band}/${am[1]}`, { range: req.headers });
+      if (!o) return json({ error: 'not_found' }, 404);
+      const h = new Headers(); o.writeHttpMetadata(h);
+      h.set('etag', o.httpEtag); h.set('accept-ranges', 'bytes'); h.set('cache-control', 'private, max-age=86400');
+      let status = 200;
+      if (req.headers.get('range') && o.range) {
+        const r = o.range, off = 'suffix' in r ? o.size - r.suffix : (r.offset || 0), len = 'suffix' in r ? r.suffix : (r.length ?? o.size - off);
+        h.set('content-range', `bytes ${off}-${off + len - 1}/${o.size}`); h.set('content-length', String(len)); status = 206;
+      } else h.set('content-length', String(o.size));
+      return new Response(o.body, { status, headers: h });
+    }
+    if (am && m === 'DELETE') {
+      if (!env.FILES) return json({ error: 'no_storage' }, 501);
+      const songId = url.searchParams.get('song') || '';
+      const it = await env.DB.prepare("SELECT data FROM items WHERE id=? AND band=? AND kind='song'").bind(songId, band).first();
+      if (!it) return json({ error: 'not_found' }, 404);
+      const sd = parse(it.data), a = (sd.audio || []).find(x => x.id === am[1]);
+      if (!a) return json({ error: 'not_found' }, 404);
+      if (!manager && !(me.u && a.u === me.u)) return json({ error: 'forbidden' }, 403); // uploader or band owner
+      await env.FILES.delete(`${band}/${a.id}`);
+      sd.audio = sd.audio.filter(x => x.id !== a.id);
+      await env.DB.prepare('UPDATE items SET data=?, updated=? WHERE id=?').bind(JSON.stringify(sd), Date.now(), songId).run();
+      await audioUsage(env, band, -(a.size || 0));
+      return json({ ok: true, audio: sd.audio });
     }
     if (rest === '/live') {
       if (m === 'GET') {
@@ -630,7 +685,13 @@ async function bandRole(env, me, band) {
   return me.r === 'band' && me.b === band ? 'band' : null;
 }
 // everything a band owns in D1 (events live in Google Calendar and stay there)
+async function audioUsage(env, band, delta) {
+  const r = await env.DB.prepare('SELECT data FROM bands WHERE id=?').bind(band).first(); if (!r) return;
+  const d = parse(r.data); d.audioBytes = Math.max(0, (d.audioBytes || 0) + delta);
+  await env.DB.prepare('UPDATE bands SET data=? WHERE id=?').bind(JSON.stringify(d), band).run();
+}
 async function deleteBand(env, band) {
+  if (env.FILES) { let cur; do { const l = await env.FILES.list({ prefix: band + '/', cursor: cur }); if (l.objects.length) await env.FILES.delete(l.objects.map(o => o.key)); cur = l.truncated ? l.cursor : null; } while (cur); }
   await env.DB.batch(['items', 'live', 'mail', 'avail', 'backups', 'push', 'members'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE band=?`).bind(band))
     .concat([env.DB.prepare('DELETE FROM bands WHERE id=?').bind(band)]));
 }
@@ -926,7 +987,7 @@ self.addEventListener('install',e=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);
  if(e.request.method!=='GET'||u.origin!==location.origin)return;
- if(u.pathname.endsWith('/live'))return;
+ if(u.pathname.endsWith('/live')||u.pathname.includes('/audio/'))return;
  e.respondWith(fetch(e.request).then(r=>{if(r.ok){const cl=r.clone();caches.open(C).then(c=>c.put(e.request,cl));}return r;}).catch(()=>caches.match(e.request).then(r=>r||new Response('{"error":"offline"}',{status:503,headers:{'content-type':'application/json'}}))));
 });`;
 
