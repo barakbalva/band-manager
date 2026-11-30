@@ -25,6 +25,7 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS members_user ON members(user)`,
   // one-time password reset links (only the SHA-256 of the token is stored)
   `CREATE TABLE IF NOT EXISTS resets (hash TEXT PRIMARY KEY, user TEXT NOT NULL, expires INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS seen (band TEXT NOT NULL, who TEXT NOT NULL, name TEXT, kind TEXT, first INTEGER, last INTEGER, n INTEGER DEFAULT 1, PRIMARY KEY (band, who))`,
 ];
 const BACKUPS_KEPT = 12;
 let schemaReady = false;
@@ -167,7 +168,13 @@ async function api(req, env, url, ctx) {
     const admin = await kvGet(env, 'admin');
     if (admin && await checkPw(pw, admin)) return withSession(env, { r: 'admin', n: name }, { ok: true, role: 'admin' });
     const { results } = await env.DB.prepare('SELECT id, pw, data FROM bands').all();
-    for (const r of results) if (!parse(r.data).legacyOff && r.pw !== '-' && await checkPw(pw, r.pw)) return withSession(env, { r: 'band', b: r.id, n: name }, { ok: true, role: 'band' });
+    for (const r of results) if (!parse(r.data).legacyOff && r.pw !== '-' && await checkPw(pw, r.pw)) {
+      // signed in with a personal account: the band password just adds this band to the account
+      if (me && me.u) { const has = await env.DB.prepare('SELECT 1 FROM members WHERE band=? AND user=?').bind(r.id, me.u).first(); if (!has) await addMember(env, r.id, me.u, 'member'); return json({ ok: true, role: 'user', band: r.id, joined: true }); }
+      // already in a band with a shared password: keep both (a student in the Monday and the Thursday band)
+      const ids = me && me.r === 'band' ? [...new Set([...bandIds(me), r.id])] : [r.id];
+      return withSession(env, { r: 'band', b: r.id, bx: ids, n: name || (me && me.n) || '' }, { ok: true, role: 'band', band: r.id });
+    }
     await new Promise(r => setTimeout(r, 600));
     return json({ error: 'wrong_password' }, 401);
   }
@@ -387,6 +394,11 @@ async function api(req, env, url, ctx) {
       return json({ ok: true });
     }
     // ----- members, invite link, reset links (owners) -----
+    if (rest === '/seen' && m === 'GET') {
+      if (!manager) return json({ error: 'forbidden' }, 403);
+      const { results } = await env.DB.prepare('SELECT name,kind,first,last,n FROM seen WHERE band=? ORDER BY last DESC LIMIT 200').bind(band).all();
+      return json({ seen: results });
+    }
     if (rest === '/members' && m === 'GET') {
       const { results } = await env.DB.prepare('SELECT u.id,u.name,u.email,m.role FROM members m JOIN users u ON u.id=m.user WHERE m.band=? ORDER BY m.created').bind(band).all();
       const d = parse(row.data);
@@ -435,6 +447,10 @@ async function api(req, env, url, ctx) {
     }
 
     if (rest === '' && m === 'GET') {
+      // who opens the app (owners see this list): one row per person per band, at most one write per 10 min
+      if (role !== 'admin' || me.u) later(env.DB.prepare(`INSERT INTO seen (band,who,name,kind,first,last,n) VALUES (?,?,?,?,?,?,1)
+        ON CONFLICT(band,who) DO UPDATE SET name=excluded.name, last=excluded.last, n=seen.n+1 WHERE seen.last < excluded.last - 600000`)
+        .bind(band, me.u ? 'u:' + me.u : 'n:' + (me.n || '?').toLowerCase(), me.n || '?', me.u ? 'account' : 'password', Date.now(), Date.now()).run());
       const { results } = await env.DB.prepare('SELECT id,kind,data,updated,by FROM items WHERE band=?').bind(band).all();
       const { inboxTokenHash, inviteHash, ...bdata } = parse(row.data);
       const out = { band: { id: row.id, name: row.name, ...bdata, inboxOn: !!inboxTokenHash, myRole: role, audioOn: !!env.FILES, audioBytes: bdata.audioBytes || 0, audioQuota: bdata.audioQuota || AUDIO_QUOTA, audioMax: AUDIO_MAX }, songs: [], setlists: [], events: [], projects: [], posts: [], plans: [] };
@@ -675,15 +691,16 @@ async function bandsFor(env, me) {
   // the platform admin with a personal account only sees their own bands in the app (others' bands are listed in the control panel)
   if (me.r === 'admin' && !me.u) ({ results } = await env.DB.prepare('SELECT id,name,data,? role FROM bands ORDER BY created').bind('admin').all());
   else if (me.u) ({ results } = await env.DB.prepare('SELECT b.id,b.name,b.data,m.role FROM members m JOIN bands b ON b.id=m.band WHERE m.user=? ORDER BY m.created').bind(me.u).all());
-  else ({ results } = await env.DB.prepare("SELECT id,name,data,'band' role FROM bands WHERE id=?").bind(me.b).all());
+  else { const ids = bandIds(me); ({ results } = ids.length ? await env.DB.prepare(`SELECT id,name,data,'band' role FROM bands WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all() : { results: [] }); }
   return results.filter(r => me.r !== 'band' || !parse(r.data).legacyOff).map(r => ({ id: r.id, name: r.name, color: parse(r.data).color || '', role: r.role }));
 }
 // what this session may do in a band: 'admin' | 'owner' | 'member' | 'band' (shared band password) | null
 async function bandRole(env, me, band) {
   if (me.r === 'admin') return 'admin';
   if (me.u) { const r = await env.DB.prepare('SELECT role FROM members WHERE band=? AND user=?').bind(band, me.u).first(); return r ? r.role : null; }
-  return me.r === 'band' && me.b === band ? 'band' : null;
+  return me.r === 'band' && bandIds(me).includes(band) ? 'band' : null;
 }
+function bandIds(me) { return me ? (Array.isArray(me.bx) && me.bx.length ? me.bx : me.b ? [me.b] : []) : []; }
 // everything a band owns in D1 (events live in Google Calendar and stay there)
 async function audioUsage(env, band, delta) {
   const r = await env.DB.prepare('SELECT data FROM bands WHERE id=?').bind(band).first(); if (!r) return;
@@ -692,7 +709,7 @@ async function audioUsage(env, band, delta) {
 }
 async function deleteBand(env, band) {
   if (env.FILES) { let cur; do { const l = await env.FILES.list({ prefix: band + '/', cursor: cur }); if (l.objects.length) await env.FILES.delete(l.objects.map(o => o.key)); cur = l.truncated ? l.cursor : null; } while (cur); }
-  await env.DB.batch(['items', 'live', 'mail', 'avail', 'backups', 'push', 'members'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE band=?`).bind(band))
+  await env.DB.batch(['items', 'live', 'mail', 'avail', 'backups', 'push', 'members', 'seen'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE band=?`).bind(band))
     .concat([env.DB.prepare('DELETE FROM bands WHERE id=?').bind(band)]));
 }
 // new band owned by this user; a double tap (same name again within 10 min) gives back the band just made instead of a twin
