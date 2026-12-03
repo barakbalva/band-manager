@@ -214,6 +214,14 @@ async function api(req, env, url, ctx) {
     return json(await snapshot(env, bk[1]));
   }
 
+  // Apps Script in the platform owner's Google account → Google Drive: weekly full backup of the whole platform
+  if (p === '/api/full-backup' && m === 'GET') {
+    const want = await kvGet(env, 'fullbackup_token');
+    const got = req.headers.get('x-backup-token') || '';
+    if (!want || !got || !safeEq(await sha256(got), want)) { await new Promise(r => setTimeout(r, 400)); return json({ error: 'auth' }, 401); }
+    return json(await fullSnapshot(env));
+  }
+
   if (p === '/api/logout' && m === 'POST') return json({ ok: true }, 200, { 'set-cookie': cookie('', 0) });
 
   if (!me) return json({ error: 'auth' }, 401);
@@ -298,7 +306,7 @@ async function api(req, env, url, ctx) {
       const byBand = {}; for (const x of mem) (byBand[x.band] = byBand[x.band] || []).push(x);
       const it = {}; for (const x of items) it[x.band] = x;
       const loners = await q('SELECT name,email,created FROM users WHERE id NOT IN (SELECT user FROM members) ORDER BY created');
-      return json({ loners, users: users[0].n, lastUser: users[0].last, signupOpen: (await kvGet(env, 'signup_open')) === '1', legal: parse(await kvGet(env, 'legal')), mailer: !!env.EMAIL,
+      return json({ loners, users: users[0].n, lastUser: users[0].last, signupOpen: (await kvGet(env, 'signup_open')) === '1', legal: parse(await kvGet(env, 'legal')), mailer: !!env.EMAIL, fullBackupOn: !!(await kvGet(env, 'fullbackup_token')),
         bands: bands.map(b => { const ms = byBand[b.id] || [], d = parse(b.data), i = it[b.id] || {};
           return { id: b.id, name: b.name, created: b.created, members: ms.length, owners: ms.filter(x => x.role === 'owner').map(x => ({ name: x.name, email: x.email })),
             people: ms.map(x => ({ name: x.name, email: x.email, role: x.role, joined: x.created })), legacy: !d.legacyOff && b.pw !== '-',
@@ -319,6 +327,13 @@ async function api(req, env, url, ctx) {
       const id = newId();
       await env.DB.prepare('INSERT INTO bands (id,name,pw,data,created) VALUES (?,?,?,?,?)').bind(id, clean(b.name), await hashPw(b.password), '{}', Date.now()).run();
       return json({ ok: true, id });
+    }
+    // full backup of the whole platform (every table that matters), for the platform admin
+    if (p === '/api/admin/full-backup' && m === 'GET') return json(await fullSnapshot(env), 200, { 'content-disposition': `attachment; filename="bandtwerp-full-${new Date().toISOString().slice(0, 10)}.json"` });
+    if (p === '/api/admin/full-backup-token' && m === 'POST') {
+      const token = b64u(crypto.getRandomValues(new Uint8Array(24)));
+      await kvSet(env, 'fullbackup_token', await sha256(token));
+      return json({ ok: true, token, url: `${url.origin}/api/full-backup` });
     }
     let tm = p.match(/^\/api\/admin\/band\/([\w-]+)\/inbox-token$/);
     if (tm && m === 'POST') {
@@ -769,6 +784,17 @@ async function storeBackup(env, band) {
   return { id, created: now, size: data.length };
 }
 
+// whole platform in one file: bands, accounts, memberships, all items, availability and settings.
+// Leaves out what can be rebuilt or is only a copy: mail (stays in Gmail), per-band backups, push subscriptions, sessions/resets, seen.
+const FULL_TABLES = ['kv', 'bands', 'users', 'members', 'items', 'avail'];
+async function fullSnapshot(env) {
+  const tables = {};
+  for (const tb of FULL_TABLES) {
+    const { results } = await env.DB.prepare(`SELECT * FROM ${tb}`).all();
+    tables[tb] = tb === 'kv' ? results.filter(r => !/^due:/.test(r.k)) : results;
+  }
+  return { kind: 'bandtwerp-full-backup', version: VERSION, exported: new Date().toISOString(), tables };
+}
 // ---------- push notifications (Web Push: VAPID + aes128gcm, RFC 8291/8292) ----------
 const PUSH_TEXT = {
   en: { post: 'New message', postImportant: '📌 Important', plan: 'Rehearsal plan', project: 'New project', dueToday: 'Deadline today', dueTomorrow: 'Deadline tomorrow', taskToday: 'Task due today', taskTomorrow: 'Task due tomorrow', test: 'Notifications are on.', mail: n => n > 1 ? `${n} new emails` : 'New email', setlist: 'Setlist updated', evNew: { rehearsal: 'New rehearsal', gig: 'New gig', other: 'New event' }, evChanged: 'Event changed', by: 'by' },
