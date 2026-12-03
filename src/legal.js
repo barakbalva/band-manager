@@ -62,15 +62,15 @@ const L = {
   terms: ['Gebruiksvoorwaarden', `
 <p>Deze voorwaarden gelden voor Bandtwerp App, beheerd door {OWNER} (België). Contact: <a href="mailto:{EMAIL}">{EMAIL}</a>. Door een account te maken ga je ermee akkoord.</p>
 <h2>Gratis tijdens de lancering</h2>
-<p>Bandtwerp App is gratis tijdens de lanceringsperiode. Later kunnen we betaalde plannen aanbieden om de serverkosten te dekken. Als dat gebeurt: we laten het elke band minstens 30 dagen vooraf weten, niemand betaalt automatisch, en je kunt altijd je gegevens exporteren en vertrekken. Bands die zich tijdens de lancering aansluiten ("founding bands") houden de functies die ze gebruiken gratis.</p>
+<p>Bandtwerp App is gratis tijdens de lanceringsperiode. Later kunnen we betaalde plannen aanbieden om de serverkosten te dekken. Als dat gebeurt: we laten het elke band minstens 30 dagen op voorhand weten, niemand betaalt automatisch, en je kunt altijd je gegevens exporteren en vertrekken. Bands die zich tijdens de lancering aansluiten ("founding bands") houden de functies die ze gebruiken gratis.</p>
 <h2>Je inhoud</h2>
 <p>Wat je in Bandtwerp App zet, is van jou en je band. Je bent er zelf verantwoordelijk voor, ook voor teksten en ander materiaal dat auteursrechtelijk beschermd kan zijn: bewaar het alleen voor eigen gebruik door je band. We gebruiken je inhoud alleen om de app te laten werken.</p>
 <h2>Eerlijk gebruik</h2>
-<p>Gebruik Bandtwerp App niet voor iets illegaals, om spam te sturen of om toegang te krijgen tot de gegevens van andere bands. We kunnen accounts die dat doen sluiten.</p>
+<p>Gebruik Bandtwerp App niet voor iets illegaals, om spam te sturen of om toegang te krijgen tot de gegevens van andere bands. We kunnen om die reden accounts afsluiten.</p>
 <h2>De dienst</h2>
 <p>We doen ons best om Bandtwerp App draaiende en je gegevens veilig te houden (met wekelijkse back-ups), maar de app wordt aangeboden zoals hij is, zonder garanties. Bewaar zelf exports van wat belangrijk is. Voor zover de wet het toelaat, zijn we niet aansprakelijk voor indirecte schade of verloren gegevens.</p>
 <h2>Vertrekken</h2>
-<p>Je kunt je account of je band op elk moment verwijderen in Instellingen. Als we de dienst stoppen, laten we dat minstens 30 dagen vooraf weten, zodat je tijd hebt om je gegevens te exporteren.</p>
+<p>Je kunt je account of je band op elk moment verwijderen in Instellingen. Als we de dienst stoppen, laten we dat minstens 30 dagen op voorhand weten, zodat je tijd hebt om je gegevens te exporteren.</p>
 <h2>Wijzigingen en recht</h2>
 <p>Als deze voorwaarden ingrijpend veranderen, laten we het je weten in de app. Het Belgisch recht is van toepassing.</p>`],
   updated: 'Laatst bijgewerkt', back: 'Terug naar Bandtwerp App', other: 'Privacybeleid', otherT: 'Gebruiksvoorwaarden',
