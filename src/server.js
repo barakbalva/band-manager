@@ -5,6 +5,8 @@
 
 const VERSION = '__VERSION__';
 const APP_HTML = __APP_HTML__;
+const SITE_HTML = __SITE_HTML__; // bandtwerp.com homepage (src/site), served at /site and on bandtwerp.com
+const SITE_LOGO = __SITE_LOGO__;
 const ICONS = __ICONS__; // band logo PNGs (base64), filled in by build.py from src/icons
 
 const SCHEMA = [
@@ -42,6 +44,10 @@ export default {
       const p = url.pathname;
       // the old workers.dev address only serves the API (Gmail script, old installs); people are sent to the real domain
       if (url.hostname.endsWith('.workers.dev') && !p.startsWith('/api/') && env.APP_HOST !== '') return Response.redirect('https://' + (env.APP_HOST || 'app.bandtwerp.com') + p + url.search, 302);
+      // public homepage: preview at app.bandtwerp.com/site, and the real thing once bandtwerp.com points at this Worker
+      const siteHost = url.hostname === 'bandtwerp.com' || url.hostname === 'www.bandtwerp.com';
+      if (p === '/site/logo.png' || (siteHost && p === '/logo.png')) return new Response(Uint8Array.from(atob(SITE_LOGO), c => c.charCodeAt(0)), { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
+      if (p === '/site' || p === '/site/' || (siteHost && p === '/')) return new Response(SITE_HTML, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
       if (p.startsWith('/api/')) return await api(request, env, url, ctx);
       if (p === '/sw.js') return new Response(SW_JS, { headers: { 'content-type': 'text/javascript', 'cache-control': 'no-store' } });
       if (p === '/manifest.webmanifest') return json(MANIFEST, 200, { 'content-type': 'application/manifest+json' });
