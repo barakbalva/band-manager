@@ -10,7 +10,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
+html{scroll-behavior:smooth}
+[hidden]{display:none!important}
 body{margin:0;background:#F2EFE8}
+input:focus,textarea:focus,button:focus-visible{outline:3px solid #9A3412;outline-offset:2px}
 a{color:#111111}a:hover{color:#C2410C}
 </style>
 </head>
@@ -27,7 +30,7 @@ a{color:#111111}a:hover{color:#C2410C}
 <a href="#concept" style="text-decoration: none; color: #F2EFE8">Het concept</a>
 <a href="#bands" style="text-decoration: none; color: #F2EFE8">Voor bands</a>
 <a href="https://app.bandtwerp.com" style="text-decoration: none; color: #F2EFE8">Bandtwerp-app</a>
-<a href="#bands" style="text-decoration: none; background: #E0956F; color: #111111; padding: 12px 20px; border-radius: 999px">Schrijf je band in</a>
+<a href="#inschrijven" style="text-decoration: none; background: #E0956F; color: #111111; padding: 12px 20px; border-radius: 999px">Schrijf je band in</a>
 </div>
 </nav>
 </header>
@@ -38,7 +41,7 @@ a{color:#111111}a:hover{color:#C2410C}
 <h1 style="margin: 0; font-family: Anton, Impact, sans-serif; font-weight: 400; font-size: clamp(56px, 9vw, 132px); line-height: 0.95; text-transform: uppercase; max-width: 1100px">Drie bands per avond. Elk optreden opgenomen.</h1>
 <p style="margin: 0; font-size: 21px; line-height: 1.5; max-width: 700px; color: #333333">De DNV Bandtwerp Sessies zijn een nieuwe maandelijkse concertavond in De Nieuwe Vrede in Berchem. Elke band die er speelt, zetten we in de kijker: vooraf met een spotlight, achteraf met een verslag, foto's, een video en een opname van hun optreden.</p>
 <div style="display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px">
-<a href="#bands" style="text-decoration: none; background: #E0956F; color: #111111; font-weight: 700; font-size: 17px; padding: 16px 28px; border-radius: 999px">Speel op de eerste avond</a>
+<a href="#inschrijven" style="text-decoration: none; background: #E0956F; color: #111111; font-weight: 700; font-size: 17px; padding: 16px 28px; border-radius: 999px">Speel op de eerste avond</a>
 <a href="#concept" style="text-decoration: none; border: 2px solid #111111; font-weight: 700; font-size: 17px; padding: 14px 26px; border-radius: 999px">Hoe werkt het?</a>
 </div>
 </section>
@@ -144,10 +147,38 @@ a{color:#111111}a:hover{color:#C2410C}
 <li style="padding: 20px 0; border-bottom: 2px solid #111111; font-size: 19px; font-weight: 600">Een verslag om te delen met je fans en bookers</li>
 <li style="padding: 20px 0; font-size: 15px; line-height: 1.55">* Bij technische problemen kan een opname, video of foto mislukken. We kunnen dus niets garanderen, maar we doen altijd ons best. Wie wanneer speelt, hoor je pas op het laatste moment.</li>
 </ul>
-<div style="flex: 1 1 100%; display: flex; flex-direction: column; gap: 16px">
-<a href="mailto:podium@denieuwevrede.be?subject=Inschrijving%20Bandtwerp" style="align-self: flex-start; text-decoration: none; background: #111111; color: #F2EFE8; font-weight: 700; font-size: 17px; padding: 16px 28px; border-radius: 999px">Schrijf je band in</a>
-<p style="margin: 0; font-size: 16px; line-height: 1.55; max-width: 520px">Mail naar <a href="mailto:podium@denieuwevrede.be" style="font-weight: 700">podium@denieuwevrede.be</a> met je bandnaam, genre en een link naar je muziek.</p>
-<p style="margin: 0; font-size: 16px; line-height: 1.55; max-width: 520px">Let op: niet elke band die zich inschrijft, wordt gekozen. Een selectiecomité stelt elke avond samen en kijkt welke bands goed bij elkaar en bij de reeks passen.</p>
+<div id="inschrijven" style="flex: 1 1 100%; scroll-margin-top: 24px">
+<form id="applyForm" novalidate style="background: #F2EFE8; border: 2px solid #111111; border-radius: 20px; padding: 32px; display: flex; flex-direction: column; gap: 20px; max-width: 860px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-family: Anton, Impact, sans-serif; font-weight: 400; font-size: 44px; line-height: 1; text-transform: uppercase">Schrijf je band in</h3>
+<p style="margin: 0; font-size: 16px; line-height: 1.55; color: #333333">Niet elke band die zich inschrijft, wordt gekozen. Een selectiecomité stelt elke avond samen en kijkt welke bands goed bij elkaar en bij de reeks passen. We laten je hoe dan ook iets weten.</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px">
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 15px; font-weight: 700">Bandnaam *<input name="band" required maxlength="120" autocomplete="organization" style="width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; font-weight: 400; padding: 12px 14px; border: 2px solid #111111; border-radius: 12px; background: #FFFFFF; color: #111111"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 15px; font-weight: 700">Stijl *<input name="style" required maxlength="80" placeholder="bv. indierock, R&amp;B, hiphop" style="width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; font-weight: 400; padding: 12px 14px; border: 2px solid #111111; border-radius: 12px; background: #FFFFFF; color: #111111"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 15px; font-weight: 700">Gemeente *<input name="city" required maxlength="80" placeholder="bv. Berchem" style="width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; font-weight: 400; padding: 12px 14px; border: 2px solid #111111; border-radius: 12px; background: #FFFFFF; color: #111111"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 15px; font-weight: 700">Link naar je muziek *<input name="link" type="url" required maxlength="200" placeholder="Spotify, Bandcamp, YouTube, VI.BE…" style="width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; font-weight: 400; padding: 12px 14px; border: 2px solid #111111; border-radius: 12px; background: #FFFFFF; color: #111111"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 15px; font-weight: 700">Contactpersoon *<input name="contact" required maxlength="80" autocomplete="name" style="width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; font-weight: 400; padding: 12px 14px; border: 2px solid #111111; border-radius: 12px; background: #FFFFFF; color: #111111"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 15px; font-weight: 700">E-mail *<input name="email" type="email" required maxlength="200" autocomplete="email" style="width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; font-weight: 400; padding: 12px 14px; border: 2px solid #111111; border-radius: 12px; background: #FFFFFF; color: #111111"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 15px; font-weight: 700">Telefoon<input name="phone" type="tel" maxlength="40" autocomplete="tel" style="width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; font-weight: 400; padding: 12px 14px; border: 2px solid #111111; border-radius: 12px; background: #FFFFFF; color: #111111"></label>
+</div>
+<fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px">
+<legend style="padding: 0; margin-bottom: 10px; font-size: 15px; font-weight: 700">Welke avonden passen voor jullie? <span style="font-weight: 500">(leeg = geen voorkeur)</span></legend>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><label style="display: inline-flex; align-items: center; gap: 8px; border: 2px solid #111111; border-radius: 999px; padding: 8px 14px; font-size: 15px; font-weight: 600; background: #FFFFFF; cursor: pointer"><input type="checkbox" name="nights" value="2027-01-21" style="width: 18px; height: 18px; accent-color: #111111">21 jan</label><label style="display: inline-flex; align-items: center; gap: 8px; border: 2px solid #111111; border-radius: 999px; padding: 8px 14px; font-size: 15px; font-weight: 600; background: #FFFFFF; cursor: pointer"><input type="checkbox" name="nights" value="2027-02-18" style="width: 18px; height: 18px; accent-color: #111111">18 feb</label><label style="display: inline-flex; align-items: center; gap: 8px; border: 2px solid #111111; border-radius: 999px; padding: 8px 14px; font-size: 15px; font-weight: 600; background: #FFFFFF; cursor: pointer"><input type="checkbox" name="nights" value="2027-03-18" style="width: 18px; height: 18px; accent-color: #111111">18 mrt</label><label style="display: inline-flex; align-items: center; gap: 8px; border: 2px solid #111111; border-radius: 999px; padding: 8px 14px; font-size: 15px; font-weight: 600; background: #FFFFFF; cursor: pointer"><input type="checkbox" name="nights" value="2027-04-22" style="width: 18px; height: 18px; accent-color: #111111">22 apr</label><label style="display: inline-flex; align-items: center; gap: 8px; border: 2px solid #111111; border-radius: 999px; padding: 8px 14px; font-size: 15px; font-weight: 600; background: #FFFFFF; cursor: pointer"><input type="checkbox" name="nights" value="2027-05-20" style="width: 18px; height: 18px; accent-color: #111111">20 mei</label><label style="display: inline-flex; align-items: center; gap: 8px; border: 2px solid #111111; border-radius: 999px; padding: 8px 14px; font-size: 15px; font-weight: 600; background: #FFFFFF; cursor: pointer"><input type="checkbox" name="nights" value="2027-06-24" style="width: 18px; height: 18px; accent-color: #111111">24 jun</label></div>
+</fieldset>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 15px; font-weight: 700">Iets over jullie band<textarea name="about" maxlength="1500" rows="4" placeholder="Wie zijn jullie, hoe lang spelen jullie al samen, waar speelden jullie al?" style="width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; font-weight: 400; padding: 12px 14px; border: 2px solid #111111; border-radius: 12px; background: #FFFFFF; color: #111111; resize: vertical"></textarea></label>
+<div aria-hidden="true" style="position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+<label style="display: flex; align-items: flex-start; gap: 10px; font-size: 15px; line-height: 1.45"><input type="checkbox" name="originals" required style="width: 20px; height: 20px; margin-top: 1px; flex: none; accent-color: #111111">We spelen onze eigen nummers (geen covers). *</label>
+<label style="display: flex; align-items: flex-start; gap: 10px; font-size: 15px; line-height: 1.45"><input type="checkbox" name="privacy" required style="width: 20px; height: 20px; margin-top: 1px; flex: none; accent-color: #111111"><span>De Nieuwe Vrede en Bandtwerp mogen deze gegevens gebruiken om onze inschrijving te behandelen. Meer in de <a href="https://app.bandtwerp.com/privacy" target="_blank" rel="noopener">privacyverklaring</a>. *</span></label>
+<div id="ts" data-sitekey="__TURNSTILE_SITEKEY__"></div>
+<p id="applyMsg" role="status" aria-live="polite" style="margin: 0; font-size: 16px; font-weight: 700; min-height: 0"></p>
+<button type="submit" id="applyBtn" style="align-self: flex-start; font: inherit; border: 0; cursor: pointer; background: #111111; color: #F2EFE8; font-weight: 700; font-size: 17px; padding: 16px 28px; border-radius: 999px">Inschrijving versturen</button>
+</form>
+<div id="applyDone" hidden style="background: #111111; color: #F2EFE8; border-radius: 20px; padding: 32px; max-width: 860px; display: flex; flex-direction: column; gap: 10px">
+<h3 style="margin: 0; font-family: Anton, Impact, sans-serif; font-weight: 400; font-size: 44px; line-height: 1; text-transform: uppercase; color: #E0956F">Bedankt!</h3>
+<p style="margin: 0; font-size: 18px; line-height: 1.55">Je inschrijving is goed aangekomen. Het selectiecomité bekijkt alle inschrijvingen en we laten je via e-mail weten of jullie op een van de avonden spelen.</p>
+</div>
+</div>
 </div>
 </div>
 </section>
@@ -177,7 +208,7 @@ a{color:#111111}a:hover{color:#C2410C}
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 24px; font-size: 15px; align-items: flex-start">
 <a href="https://www.google.com/maps/search/?api=1&amp;query=De%20Nieuwe%20Vrede%2C%20Vredestraat%2016-22%2C%202600%20Berchem" target="_blank" rel="noopener" style="color: #F2EFE8">Vredestraat 16-22, Berchem (kaart)</a>
-<a href="mailto:podium@denieuwevrede.be" style="color: #F2EFE8">podium@denieuwevrede.be</a>
+<a href="#inschrijven" style="color: #F2EFE8">Inschrijven als band</a>
 <a href="https://app.bandtwerp.com/privacy" style="color: #F2EFE8">Privacy</a>
 <a href="https://app.bandtwerp.com/terms" style="color: #F2EFE8">Voorwaarden</a>
 </div>
@@ -187,5 +218,36 @@ a{color:#111111}a:hover{color:#C2410C}
 </div>
 
 
+<script>
+(function () {
+  var f = document.getElementById('applyForm'), msg = document.getElementById('applyMsg'), btn = document.getElementById('applyBtn'), ts = document.getElementById('ts');
+  var key = ts.getAttribute('data-sitekey'), token = '';
+  if (key && key.indexOf('__') !== 0) {
+    window.onTs = function () { turnstile.render('#ts', { sitekey: key, language: 'nl', callback: function (t) { token = t; }, 'expired-callback': function () { token = ''; } }); };
+    var sc = document.createElement('script'); sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTs&render=explicit'; sc.async = true; document.head.appendChild(sc);
+  } else { key = ''; }
+  function say(t, err) { msg.textContent = t; msg.style.color = err ? '#9A3412' : '#111111'; }
+  f.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var bad = Array.prototype.find.call(f.querySelectorAll('[required]'), function (el) { return !el.checkValidity(); });
+    if (bad) { say(bad.type === 'checkbox' ? 'Vink de verplichte vakjes aan.' : 'Vul de verplichte velden (*) correct in.', true); bad.focus(); return; }
+    if (key && !token) { say('Even geduld: de beveiligingscheck is nog bezig.', true); return; }
+    var d = {}; ['band','style','city','link','contact','email','phone','about','website'].forEach(function (k) { d[k] = f.elements[k].value; });
+    d.nights = Array.prototype.map.call(f.querySelectorAll('input[name=nights]:checked'), function (x) { return x.value; });
+    d.originals = f.elements.originals.checked; d.privacy = f.elements.privacy.checked; d.turnstile = token;
+    btn.disabled = true; btn.style.opacity = '0.6'; say('Bezig met versturen…');
+    fetch('/api/apply', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (r) {
+        if (r.ok && r.j.ok) { f.hidden = true; var done = document.getElementById('applyDone'); done.hidden = false; done.scrollIntoView({ block: 'center' }); return; }
+        var e = r.j.error;
+        say(e === 'slow_down' ? 'Je hebt al een paar keer verstuurd. Probeer het later opnieuw.' : e === 'captcha' ? 'De beveiligingscheck is mislukt. Laad de pagina opnieuw en probeer nog eens.' : e === 'invalid' ? 'Vul de verplichte velden (*) correct in. De link moet met https:// beginnen.' : 'Er ging iets mis. Probeer het later opnieuw.', true);
+        if (key && window.turnstile) { turnstile.reset('#ts'); token = ''; }
+      })
+      .catch(function () { say('Geen verbinding. Probeer het opnieuw.', true); })
+      .then(function () { btn.disabled = false; btn.style.opacity = ''; });
+  });
+})();
+</script>
 </body>
 </html>

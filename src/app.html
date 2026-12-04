@@ -246,6 +246,12 @@ Object.assign(T.nl, { fbTitle:'Dagelijkse volledige back-up naar Google Drive', 
 Object.assign(T.fr, { fbTitle:'Sauvegarde complète quotidienne vers Google Drive', fbHelp:'Chaque nuit, une copie de toute l\'app (groupes, morceaux, setlists, comptes et réglages) part dans un dossier Google Drive. Les 30 dernières sont gardées.', fbGen:'Créer le script de sauvegarde', fbDownload:'Télécharger une sauvegarde complète maintenant', fbStep1:'Connecte-toi à Google avec le compte dont le Drive gardera les sauvegardes (par exemple le Gmail de Bandtwerp) et ouvre script.google.com → Nouveau projet.', fbStep2:'Colle ce script à la place du code existant et enregistre.', fbStep3:'Choisis la fonction « setup » en haut, clique sur Exécuter et autorise l\'accès. Ensuite il tourne tout seul chaque nuit ; les fichiers arrivent dans le dossier Drive « Bandtwerp full backups ».', fbNote:'La sauvegarde contient l\'e-mail et le hash du mot de passe de chaque compte (jamais le mot de passe lui-même). Garde ce Drive privé.', fbRegenWarn:'Un nouveau script arrête l\'ancien. Continuer ?' });
 Object.assign(T.de, { fbTitle:'Tägliches Komplett-Backup in Google Drive', fbHelp:'Jede Nacht geht eine Kopie der ganzen App (alle Bands, Songs, Setlists, Konten und Einstellungen) in einen Google-Drive-Ordner. Die letzten 30 bleiben erhalten.', fbGen:'Backup-Skript erstellen', fbDownload:'Jetzt ein Komplett-Backup herunterladen', fbStep1:'Melde dich bei Google mit dem Konto an, dessen Drive die Backups aufbewahren soll (zum Beispiel das Bandtwerp-Gmail), und öffne script.google.com → Neues Projekt.', fbStep2:'Füge dieses Skript anstelle des vorhandenen Codes ein und speichere.', fbStep3:'Wähle oben die Funktion „setup“, klicke auf Ausführen und erlaube den Zugriff. Danach läuft es jede Nacht von selbst; die Dateien landen im Drive-Ordner „Bandtwerp full backups“.', fbNote:'Das Backup enthält die E-Mail und den Passwort-Hash jedes Kontos (nie das Passwort selbst). Halte dieses Drive privat.', fbRegenWarn:'Ein neues Skript stoppt das alte. Weiter?' });
 Object.assign(T.he, { fbTitle:'גיבוי מלא יומי ל-Google Drive', fbHelp:'בכל לילה נשמר עותק של כל האפליקציה (כל הלהקות, השירים, הסטליסטים, החשבונות וההגדרות) בתיקייה ב-Google Drive. 30 הגיבויים האחרונים נשמרים.', fbGen:'יצירת סקריפט הגיבוי', fbDownload:'הורדת גיבוי מלא עכשיו', fbStep1:'היכנס ל-Google עם החשבון שה-Drive שלו ישמור את הגיבויים (למשל ה-Gmail של Bandtwerp) ופתח את script.google.com ← פרויקט חדש.', fbStep2:'הדבק את הסקריפט הזה במקום הקוד שקיים שם ושמור.', fbStep3:'בחר למעלה את הפונקציה "setup", לחץ Run ואשר גישה. מאז הוא רץ לבד בכל לילה, והקבצים נשמרים בתיקיית ה-Drive "Bandtwerp full backups".', fbNote:'הגיבוי כולל את האימייל ואת ה-hash של הסיסמה של כל חשבון (אף פעם לא את הסיסמה עצמה). שמור על ה-Drive הזה פרטי.', fbRegenWarn:'סקריפט חדש מפסיק את הישן. להמשיך?' });
+// band applications from the bandtwerp.com form (control panel)
+Object.assign(T.en, { apTitle:'Band applications (bandtwerp.com)', apNone:'No applications yet.', apMailOn:'Each application is also emailed to the organisers.', apMailOff:'Email is not switched on yet: applications are only stored here.', apNights:'Nights', apNoPref:'no preference', apDel:'Remove this application?', apMailed:'emailed', apCaptchaOff:'Bot check (Turnstile) is not switched on yet.' });
+Object.assign(T.nl, { apTitle:'Inschrijvingen van bands (bandtwerp.com)', apNone:'Nog geen inschrijvingen.', apMailOn:'Elke inschrijving gaat ook per e-mail naar de organisatoren.', apMailOff:'E-mail staat nog niet aan: inschrijvingen worden alleen hier bewaard.', apNights:'Avonden', apNoPref:'geen voorkeur', apDel:'Deze inschrijving verwijderen?', apMailed:'gemaild', apCaptchaOff:'De botcheck (Turnstile) staat nog niet aan.' });
+Object.assign(T.fr, { apTitle:'Inscriptions de groupes (bandtwerp.com)', apNone:'Pas encore d\'inscriptions.', apMailOn:'Chaque inscription est aussi envoyée par e-mail aux organisateurs.', apMailOff:'L\'e-mail n\'est pas encore activé : les inscriptions sont seulement gardées ici.', apNights:'Soirées', apNoPref:'pas de préférence', apDel:'Supprimer cette inscription ?', apMailed:'envoyée', apCaptchaOff:'La vérification anti-robot (Turnstile) n\'est pas encore activée.' });
+Object.assign(T.de, { apTitle:'Band-Anmeldungen (bandtwerp.com)', apNone:'Noch keine Anmeldungen.', apMailOn:'Jede Anmeldung geht auch per E-Mail an die Veranstalter.', apMailOff:'E-Mail ist noch nicht eingeschaltet: Anmeldungen werden nur hier gespeichert.', apNights:'Abende', apNoPref:'keine Vorliebe', apDel:'Diese Anmeldung entfernen?', apMailed:'gemailt', apCaptchaOff:'Der Bot-Check (Turnstile) ist noch nicht eingeschaltet.' });
+Object.assign(T.he, { apTitle:'הרשמות של להקות (bandtwerp.com)', apNone:'עדיין אין הרשמות.', apMailOn:'כל הרשמה נשלחת גם במייל למארגנים.', apMailOff:'המייל עוד לא מופעל: ההרשמות נשמרות רק כאן.', apNights:'ערבים', apNoPref:'אין העדפה', apDel:'למחוק את ההרשמה הזאת?', apMailed:'נשלח במייל', apCaptchaOff:'בדיקת הרובוטים (Turnstile) עוד לא מופעלת.' });
 const LANGS = ['en','nl','fr','de','he'];
 let lang = localStorage.getItem('lang') || (/^he|^iw/.test(navigator.language) ? 'he' : (LANGS.find(l => navigator.language.toLowerCase().startsWith(l)) || 'en'));
 if (!LANGS.includes(lang)) lang = 'en';
@@ -1692,6 +1698,27 @@ async function drawPanel(){
  box.insertAdjacentHTML('beforeend', `<div class="calbox" style="margin-top:16px"><h3 style="margin-top:0">💾 ${t('fbTitle')}</h3><p class="small">${t('fbHelp')}</p>
   <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary sm" id="fbgen">${t('fbGen')}</button><a class="btn sm" href="/api/admin/full-backup" download>${t('fbDownload')}</a></div><div id="fbsetup" style="margin-top:10px"></div></div>`);
  $('#fbgen').onclick = () => { if (r.fullBackupOn && !confirm(t('fbRegenWarn'))) return; genFullBackupScript($('#fbsetup')); };
+ box.insertAdjacentHTML('beforeend', `<div class="calbox" style="margin-top:16px" id="apbox"><h3 style="margin-top:0">🎸 ${t('apTitle')}</h3><div id="aplist" class="muted small">…</div></div>`);
+ drawApplications();
+}
+async function drawApplications(){
+ const el = $('#aplist'); if (!el) return;
+ let r; try { r = await api('/api/admin/applications'); } catch(x){ el.textContent = t('error'); return; }
+ const fmtD = d => d.split('-').reverse().join('/');
+ const head = `<p class="small">${r.mailOn ? t('apMailOn') : t('apMailOff')}${r.captchaOn ? '' : ' ' + t('apCaptchaOff')}</p>`;
+ if (!r.applications.length) { el.innerHTML = head + `<p class="muted">${t('apNone')}</p>`; return; }
+ el.classList.remove('muted');
+ el.innerHTML = head + '<ul class="list" id="apul">' + r.applications.map(a => `<li class="tap" data-id="${esc(a.id)}" style="display:block"><div class="row" style="justify-content:space-between;gap:8px"><b>${esc(a.band)}</b><span class="muted small">${new Date(a.created).toLocaleDateString()}${a.mailed ? ' · ✉ ' + t('apMailed') : ''}</span></div>
+  <div class="small">${esc(a.style)} · ${esc(a.city)}</div><div class="pd hidden small" style="margin-top:6px;line-height:1.6">
+  <a href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.link)}</a><br>${esc(a.contact)} · <a href="mailto:${esc(a.email)}">${esc(a.email)}</a>${a.phone ? ' · ' + esc(a.phone) : ''}<br>
+  ${t('apNights')}: ${a.nights && a.nights.length ? a.nights.map(fmtD).join(', ') : t('apNoPref')}${a.about ? '<br><span style="white-space:pre-wrap">' + esc(a.about) + '</span>' : ''}
+  <br><button class="btn sm danger apdel" style="margin-top:8px">${I.trash} ${t('del')}</button></div></li>`).join('') + '</ul>';
+ $('#apul').onclick = async e => {
+  const li = e.target.closest('li'); if (!li) return;
+  if (e.target.closest('.apdel')) { if (!confirm(t('apDel'))) return; try { await api('/api/admin/applications/' + li.dataset.id, { method:'DELETE' }); li.remove(); } catch(x){ toast(t('error')); } return; }
+  if (e.target.closest('a')) return;
+  li.querySelector('.pd').classList.toggle('hidden');
+ };
 }
 
 function deleteBandAsk(){

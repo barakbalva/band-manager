@@ -28,6 +28,7 @@ const SCHEMA = [
   // one-time password reset links (only the SHA-256 of the token is stored)
   `CREATE TABLE IF NOT EXISTS resets (hash TEXT PRIMARY KEY, user TEXT NOT NULL, expires INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS seen (band TEXT NOT NULL, who TEXT NOT NULL, name TEXT, kind TEXT, first INTEGER, last INTEGER, n INTEGER DEFAULT 1, PRIMARY KEY (band, who))`,
+  `CREATE TABLE IF NOT EXISTS applications (id TEXT PRIMARY KEY, created INTEGER NOT NULL, ip TEXT, mailed INTEGER DEFAULT 0, data TEXT NOT NULL)`,
 ];
 const BACKUPS_KEPT = 12;
 let schemaReady = false;
@@ -47,7 +48,7 @@ export default {
       // public homepage: preview at app.bandtwerp.com/site, and the real thing once bandtwerp.com points at this Worker
       const siteHost = url.hostname === 'bandtwerp.com' || url.hostname === 'www.bandtwerp.com';
       if (p === '/site/logo.png' || (siteHost && p === '/logo.png')) return new Response(Uint8Array.from(atob(SITE_LOGO), c => c.charCodeAt(0)), { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
-      if (p === '/site' || p === '/site/' || (siteHost && p === '/')) return new Response(SITE_HTML, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+      if (p === '/site' || p === '/site/' || (siteHost && p === '/')) return new Response(SITE_HTML.replace('__TURNSTILE_SITEKEY__', (env.TURNSTILE_SITEKEY || '').replace(/[^\w-]/g, '')), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
       if (p.startsWith('/api/')) return await api(request, env, url, ctx);
       if (p === '/sw.js') return new Response(SW_JS, { headers: { 'content-type': 'text/javascript', 'cache-control': 'no-store' } });
       if (p === '/manifest.webmanifest') return json(MANIFEST, 200, { 'content-type': 'application/manifest+json' });
@@ -139,6 +140,44 @@ async function api(req, env, url, ctx) {
   // invite link: anyone may see which band it is for
   const iv = p.match(/^\/api\/invite\/([\w.-]+)$/);
   if (iv && m === 'GET') { const bnd = await inviteBand(env, iv[1]); return bnd ? json({ band: bnd.name }) : json({ error: 'invite_invalid' }, 404); }
+  // band application form on bandtwerp.com (#inschrijven): stored in D1, mailed to the organisers.
+  // Spam guards: hidden honeypot field, Cloudflare Turnstile (when TURNSTILE_SECRET is set), max 3 per IP per hour, max 40 per day.
+  if (p === '/api/apply' && m === 'POST') {
+    const raw = await req.text();
+    if (raw.length > 12000) return json({ error: 'too_big' }, 413);
+    let b; try { b = JSON.parse(raw); } catch { return json({ error: 'invalid' }, 400); }
+    if (b.website) return json({ ok: true }); // honeypot: bots fill every field; pretend it worked
+    const f = k => String(b[k] || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    const d = { band: f('band'), style: f('style'), city: f('city'), link: f('link'), contact: f('contact'), email: normEmail(b.email), phone: f('phone'),
+      nights: (Array.isArray(b.nights) ? b.nights : []).map(x => String(x).slice(0, 10)).filter(x => /^\d{4}-\d\d-\d\d$/.test(x)).slice(0, 12),
+      about: String(b.about || '').trim().slice(0, 1500), originals: !!b.originals };
+    if (!d.band || !d.style || !d.city || !d.contact || !d.email || !/^https?:\/\/\S+\.\S+/.test(d.link) || !d.originals || !b.privacy) return json({ error: 'invalid' }, 400);
+    const ip = req.headers.get('cf-connecting-ip') || '';
+    if (env.TURNSTILE_SECRET) {
+      const fd = new FormData(); fd.append('secret', env.TURNSTILE_SECRET); fd.append('response', String(b.turnstile || '')); if (ip) fd.append('remoteip', ip);
+      let ok = false; try { ok = !!(await (await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: fd })).json()).success; } catch {}
+      if (!ok) return json({ error: 'captcha' }, 403);
+    }
+    const iph = ip ? (await sha256('apply:' + ip)).slice(0, 24) : '';
+    const hour = Date.now() - 3600e3, day = Date.now() - 86400e3;
+    const c = await env.DB.prepare('SELECT SUM(created > ?1 AND ip = ?2) AS mine, SUM(created > ?3) AS today FROM applications').bind(hour, iph, day).first();
+    if ((c && c.mine >= 3) || (c && c.today >= 40)) return json({ error: 'slow_down' }, 429);
+    d.at = new Date().toISOString();
+    const id = newId();
+    await env.DB.prepare('INSERT INTO applications (id,created,ip,data) VALUES (?,?,?,?)').bind(id, Date.now(), iph, JSON.stringify(d)).run();
+    if (env.APPLY_MAIL) {
+      const to = String(env.APPLY_TO || 'podium@denieuwevrede.be,bandtwerp7@gmail.com').split(',').map(x => x.trim()).filter(Boolean);
+      const nights = d.nights.length ? d.nights.map(x => x.split('-').reverse().join('/')).join(', ') : 'geen voorkeur';
+      const text = `Nieuwe inschrijving voor de DNV Bandtwerp Sessies\n\nBand: ${d.band}\nStijl: ${d.style}\nGemeente: ${d.city}\nMuziek: ${d.link}\nEigen nummers: ja\nAvonden: ${nights}\n\nContact: ${d.contact}\nE-mail: ${d.email}\nTelefoon: ${d.phone || '-'}\n\nOver de band:\n${d.about || '-'}\n\nAntwoord op deze mail om de band te mailen.\nAlle inschrijvingen: https://app.bandtwerp.com/#admin`;
+      later((async () => {
+        let sent = 0;
+        for (const addr of to) { try { await env.APPLY_MAIL.send({ to: addr, from: { email: env.APPLY_FROM || 'inschrijving@bandtwerp.com', name: 'Bandtwerp inschrijvingen' }, replyTo: d.email, subject: `Inschrijving: ${d.band} (${d.style})`, text }); sent++; } catch (e) { console.log('apply mail failed', addr, e && e.message); } }
+        if (sent) await env.DB.prepare('UPDATE applications SET mailed=? WHERE id=?').bind(sent, id).run();
+      })());
+    }
+    return json({ ok: true });
+  }
+
   // "forgot password": a one-time link by email (needs the Email Service binding EMAIL, Workers Paid). Never tells whether the address exists.
   if (p === '/api/forgot' && m === 'POST') {
     if (!env.EMAIL) return json({ ok: false, mailer: false });
@@ -334,6 +373,13 @@ async function api(req, env, url, ctx) {
       await env.DB.prepare('INSERT INTO bands (id,name,pw,data,created) VALUES (?,?,?,?,?)').bind(id, clean(b.name), await hashPw(b.password), '{}', Date.now()).run();
       return json({ ok: true, id });
     }
+    // band applications from the bandtwerp.com form
+    if (p === '/api/admin/applications' && m === 'GET') {
+      const { results } = await env.DB.prepare('SELECT id,created,mailed,data FROM applications ORDER BY created DESC LIMIT 300').all();
+      return json({ applications: results.map(r => ({ id: r.id, created: r.created, mailed: r.mailed, ...parse(r.data) })), mailOn: !!env.APPLY_MAIL, captchaOn: !!env.TURNSTILE_SECRET });
+    }
+    const ap = p.match(/^\/api\/admin\/applications\/([\w-]+)$/);
+    if (ap && m === 'DELETE') { await env.DB.prepare('DELETE FROM applications WHERE id=?').bind(ap[1]).run(); return json({ ok: true }); }
     // full backup of the whole platform (every table that matters), for the platform admin
     if (p === '/api/admin/full-backup' && m === 'GET') return json(await fullSnapshot(env), 200, { 'content-disposition': `attachment; filename="bandtwerp-full-${new Date().toISOString().slice(0, 10)}.json"` });
     if (p === '/api/admin/full-backup-token' && m === 'POST') {
