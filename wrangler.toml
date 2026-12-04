@@ -12,3 +12,9 @@ database_id = "59f089b0-a00e-43d6-b66b-29de9bc6da90"
 [triggers]
 # Monday 03:00 UTC: weekly backup of every band · daily 06:00 UTC: project deadline reminders
 crons = ["0 3 * * 1", "0 6 * * *"]
+
+# Band application form on bandtwerp.com: mails only to these verified destination addresses
+# (free on Workers Free). Kept separate from EMAIL, which /api/forgot would use for any address.
+[[send_email]]
+name = "APPLY_MAIL"
+allowed_destination_addresses = ["podium@denieuwevrede.be", "bandtwerp7@gmail.com"]
