@@ -48,7 +48,7 @@ export default {
       // public homepage: preview at app.bandtwerp.com/site, and the real thing once bandtwerp.com points at this Worker
       const siteHost = url.hostname === 'bandtwerp.com' || url.hostname === 'www.bandtwerp.com';
       if (p === '/site/logo.png' || (siteHost && p === '/logo.png')) return new Response(Uint8Array.from(atob(SITE_LOGO), c => c.charCodeAt(0)), { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
-      if (p === '/site' || p === '/site/' || (siteHost && p === '/')) return new Response(SITE_HTML.replace('__TURNSTILE_SITEKEY__', (env.TURNSTILE_SITEKEY || '').replace(/[^\w-]/g, '')), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+      if (p === '/site' || p === '/site/' || (siteHost && p === '/')) return new Response(SITE_HTML.replace('__TURNSTILE_SITEKEY__', (env.TURNSTILE_SITEKEY || '').replace(/[^\w-]/g, '')).replace(siteHost ? '<meta name="robots" content="noindex">' : '\u0000', siteHost ? '<link rel="canonical" href="https://bandtwerp.com/">' : ''), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
       if (p.startsWith('/api/')) return await api(request, env, url, ctx);
       if (p === '/sw.js') return new Response(SW_JS, { headers: { 'content-type': 'text/javascript', 'cache-control': 'no-store' } });
       if (p === '/manifest.webmanifest') return json(MANIFEST, 200, { 'content-type': 'application/manifest+json' });
